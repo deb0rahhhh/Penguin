@@ -1,156 +1,78 @@
 # Python System Monitor
 
-## Project Overview
+A personal project, built between 12 November and 2 December 2026. It is a Python script that records my laptop's CPU, temperature and memory readings to a CSV file every few seconds, and keeps going if the temperature source drops out.
 
-A Python-based system monitoring application that automatically collects CPU and RAM measurements, timestamps them and stores them in a CSV file for further analysis.
+## Problem
+I wanted to move past learning Python concepts one at a time and build something that collects real data over time. The script needed to:
+- take readings automatically, without being restarted
+- add to earlier data instead of overwriting it
+- survive losing one of its data sources
 
-The project was developed to move beyond learning Python programming concepts in isolation and apply them to a practical application. It also establishes a foundation for future data engineering projects involving data ingestion, transformation and storage.
+## Data
+Each reading has eight fields: CPU usage (%), CPU temperature (°C), memory usage (%), total, used and available memory (GiB), date and time.
 
-## Features
-
-- Real-time CPU usage monitoring.
-- CPU temperature retrieval through LibreHardwareMonitor.
-- RAM usage, total, used and available memory monitoring.
-- Memory conversion from bytes to gibibytes (GiB).
-- Automatic date and time recording.
-- Continuous data collection with a configurable delay.
-- Persistent CSV storage without duplicate headers.
-- Exception handling for connection failures.
-- Automatic resumption of temperature collection when the connection is restored.
-- Graceful shutdown using Ctrl+C.
-
-## Technologies Used
-
-| Technology | Purpose |
-|---|---|
-| Python | Core programming language |
-| psutil | CPU usage and RAM measurements |
-| LibreHardwareMonitor | CPU temperature monitoring |
-| urllib.request | HTTP communication |
-| JSON | Reading and parsing sensor data |
-| CSV | Persistent data storage |
-| datetime | Timestamp generation |
-| os | File size checking |
-| time | Collection delay |
-| Git and GitHub | Version control |
-
-## How It Works
-
-1. Collects CPU usage and RAM measurements using psutil.
-2. Retrieves CPU temperature through LibreHardwareMonitor's local HTTP server.
-3. Converts memory measurements from bytes to GiB and rounds them to two decimal places.
-4. Generates a date and time for each record.
-5. Combines the measurements into a single Python dictionary.
-6. Appends the record to a CSV file.
-7. Waits for the configured collection delay before repeating the process.
-
-## Installation and Usage
-
-### Prerequisites
-
-- Python 3
-- Windows
-- LibreHardwareMonitor
-
-### Setup
-
-Install the required Python dependency:
-
-```bash
-pip install psutil
-```
-
-Download LibreHardwareMonitor from its official repository:
-
-https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
-
-Launch LibreHardwareMonitor and enable its web server using port 8085.
-
-Ensure that the following endpoint is accessible:
-
-```text
-http://localhost:8085/data.json
-```
-
-Run the Python script from the terminal.
-
-Press Ctrl+C to stop monitoring.
-
-## Configuration
-
-The application uses three configuration constants:
-
-```python
-URL = "http://localhost:8085/data.json"
-CSV_FILE = "system_monitor.csv"
-COLLECTION_DELAY = 5
-```
-
-These allow the data source URL, output filename and collection delay to be modified without changing the core application logic.
-
-## Example Output
-
-The application generates a CSV file containing the following structure:
+`system_monitor.csv` holds 58 sample readings, taken in several short runs on 24 November 2026:
 
 ```csv
 cpu_usage,cpu_temp,ram_percentage,total_ram,used_ram,available_ram,date,time
-24.7,50.0 °C,91.7,7.72,7.07,0.64,24-11-2026,13:44:11
-12.6,50.0 °C,89.4,7.72,6.90,0.82,24-11-2026,13:44:17
+20.0,54.0 °C,89.7,7.72,6.92,0.79,24-11-2026,00:06:30
 ```
 
-CPU usage and RAM percentage are recorded as percentages. Memory measurements are recorded in GiB, and CPU temperature is recorded in degrees Celsius.
+## Approach
+- Used `psutil` to read CPU and memory use, converting bytes to GiB
+- Requested the CPU temperature from LibreHardwareMonitor's local web server, and searched its nested JSON for the right sensor
+- Combined each set of readings into one dictionary with a timestamp
+- Appended each record to the CSV, writing the header only when the file is new or empty
+- Caught connection errors, so the temperature is left blank and everything else is still recorded
+- Handled Ctrl+C so the script stops cleanly
 
-## Error Handling
+## Results
+The script runs until it is stopped, taking a reading about every six seconds: a five-second wait plus one second to measure CPU use. If LibreHardwareMonitor closes, it keeps logging the other fields, and the temperature returns once the connection does.
 
-If LibreHardwareMonitor becomes unavailable, the application handles specified connection errors and continues collecting CPU usage, RAM measurements and timestamps.
+I tested seven cases by hand:
+- normal data collection
+- creating the CSV and adding to it
+- not repeating the header
+- losing the LibreHardwareMonitor connection
+- restoring that connection while running
+- running continuously
+- stopping with Ctrl+C
 
-Unavailable CPU temperature readings are represented by `None` in Python and stored as empty fields in the CSV file.
+## Tech stack
+Python, psutil, urllib, JSON, CSV, LibreHardwareMonitor, Git
 
-Temperature collection resumes automatically when the connection becomes available again.
+## What's in this repo
+- `pyScript.py`: the system monitor
+- `system_monitor.csv`: sample readings
+- `hello.py`, `hello2.py`, `script2.py`: early practice scripts, not part of the monitor
 
-## Testing
+## How to run
+You need Python 3 and, for temperature readings, Windows with [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor).
 
-The application was manually tested against the following scenarios:
+1. Open LibreHardwareMonitor and turn on its web server on port 8085. Check that `http://localhost:8085/data.json` opens in a browser.
+2. Run:
 
-- Normal hardware data collection.
-- CSV creation and continuous record appending.
-- Prevention of duplicate CSV headers.
-- LibreHardwareMonitor connection failure.
-- Connection restoration during monitoring.
-- Continuous automated execution.
-- Graceful shutdown using Ctrl+C.
+```bash
+git clone https://github.com/deb0rahhhh/Penguin.git
+cd Penguin
+pip install psutil
+python pyScript.py
+```
 
-## Key Learning Outcomes
+3. Press Ctrl+C to stop.
 
-Through developing this project, I gained practical experience in:
+Without LibreHardwareMonitor the script still runs and leaves the temperature blank. The web address, file name and delay are set at the top of `pyScript.py`.
 
-- Applying Python fundamentals to a functional application.
-- Retrieving data from multiple sources.
-- Making HTTP requests and navigating nested JSON data.
-- Processing and combining structured data.
-- Working with files and persistent storage.
-- Implementing exception handling and graceful shutdown.
-- Automating repetitive tasks.
-- Applying separation of concerns and refactoring code for maintainability.
+## Limitations
+- The path to the temperature sensor matches my laptop, so other hardware may need a small change.
+- It handles connection errors, but not every possible error, such as malformed JSON.
+- It has to be started by hand.
 
-## Current Limitations
+## Next steps
+These are planned and not built yet:
+- clean and validate the readings
+- load them into a relational database
+- use SQL to look at how performance changes over time
 
-- CPU temperature monitoring depends on LibreHardwareMonitor.
-- Sensor navigation is based on the JSON structure of the development machine and may require adjustment for different hardware.
-- The collection delay does not guarantee an exact sampling interval because processing and HTTP requests also require time.
-- The application does not currently handle every possible error, such as malformed JSON.
-- Monitoring requires the script to be manually launched.
-
-## Future Development
-
-The next stage of this project will focus on developing a data engineering pipeline using the collected hardware measurements.
-
-Planned development includes:
-
-- Data cleaning and validation.
-- Handling missing values and inconsistent data formats.
-- Creating derived measurements.
-- Loading processed data into a relational database.
-- Querying and analysing historical system performance using SQL.
-
-These features are planned extensions and are not part of the current implementation.
+## Reflection
+This project gave me practice in pulling data from more than one source, working with nested JSON, handling errors, and refactoring code so it is easier to maintain. I built it in small steps, and the commit history shows each one.
